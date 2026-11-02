@@ -1,5 +1,12 @@
 import { db } from "@/lib/db";
-import { accounts, transactions, type Transaction } from "@/lib/db/schema";
+import {
+  accounts,
+  transactions,
+  workspaceAccounts,
+  workspaceTransactions,
+  type Transaction,
+  type WorkspaceTransaction,
+} from "@/lib/db/schema";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { isAsset } from "@/lib/assets";
@@ -82,6 +89,21 @@ async function lockAccount(tx: Tx, userId: string, asset: string) {
   return acc;
 }
 
+async function lockWorkspaceAccount(tx: Tx, workspaceId: string, asset: string) {
+  await tx
+    .insert(workspaceAccounts)
+    .values({ workspaceId, asset })
+    .onConflictDoNothing({ target: [workspaceAccounts.workspaceId, workspaceAccounts.asset] });
+  const [account] = await tx
+    .select()
+    .from(workspaceAccounts)
+    .where(and(eq(workspaceAccounts.workspaceId, workspaceId), eq(workspaceAccounts.asset, asset)))
+    .for("update")
+    .limit(1);
+  if (!account) throw new Error("Workspace wallet account could not be locked.");
+  return account;
+}
+
 async function post(tx: Tx, userId: string, asset: string, amount: bigint, direction: "credit" | "debit", opts: EntryOpts): Promise<Transaction> {
   const acc = await lockAccount(tx, userId, asset);
   const current = BigInt(acc.balance);
@@ -105,6 +127,43 @@ async function post(tx: Tx, userId: string, asset: string, amount: bigint, direc
     })
     .returning();
   return t;
+}
+
+type WorkspaceSource = "transfer_in" | "transfer_out" | "provider_purchase";
+
+async function postWorkspace(
+  tx: Tx,
+  workspaceId: string,
+  asset: string,
+  amount: bigint,
+  direction: "credit" | "debit",
+  opts: EntryOpts & { source: WorkspaceSource },
+): Promise<WorkspaceTransaction> {
+  const account = await lockWorkspaceAccount(tx, workspaceId, asset);
+  const current = BigInt(account.balance);
+  const next = direction === "credit" ? current + amount : current - amount;
+  if (next < 0n) throw new Error("Insufficient workspace balance");
+
+  await tx
+    .update(workspaceAccounts)
+    .set({ balance: next.toString(), updatedAt: new Date() })
+    .where(eq(workspaceAccounts.id, account.id));
+  const [entry] = await tx
+    .insert(workspaceTransactions)
+    .values({
+      workspaceId,
+      accountId: account.id,
+      asset,
+      direction,
+      amount: amount.toString(),
+      balanceAfter: next.toString(),
+      source: opts.source,
+      reference: opts.reference ?? newRef(),
+      relatedRef: opts.relatedRef ?? null,
+      description: opts.description ?? null,
+    })
+    .returning();
+  return entry;
 }
 
 function assertAmount(asset: string, amount: string | number | bigint): bigint {
@@ -176,5 +235,195 @@ export async function convert(
     const out = await post(tx, userId, from.asset, debitAmt, "debit", { source: "conversion", relatedRef: group, description: `Convert to ${to.asset}` });
     const inn = await post(tx, userId, to.asset, creditAmt, "credit", { source: "conversion", relatedRef: group, description: `Convert from ${from.asset}` });
     return { group, debit: out, credit: inn };
+  });
+}
+
+/** Workspace balances remain separate from personal balances and are denominated in minor units. */
+export async function getWorkspaceBalance(workspaceId: string, asset: string): Promise<string> {
+  if (!isAsset(asset)) throw new Error(`Unknown asset: ${asset}`);
+  const [account] = await db
+    .select({ balance: workspaceAccounts.balance })
+    .from(workspaceAccounts)
+    .where(and(eq(workspaceAccounts.workspaceId, workspaceId), eq(workspaceAccounts.asset, asset)))
+    .limit(1);
+  return account?.balance ?? "0";
+}
+
+export async function listWorkspaceTransactions(
+  workspaceId: string,
+  opts: { asset?: string; limit?: number } = {},
+) {
+  const conditions = [eq(workspaceTransactions.workspaceId, workspaceId)];
+  if (opts.asset) conditions.push(eq(workspaceTransactions.asset, opts.asset));
+  return db
+    .select()
+    .from(workspaceTransactions)
+    .where(and(...conditions))
+    .orderBy(desc(workspaceTransactions.createdAt))
+    .limit(Math.max(1, Math.min(opts.limit ?? 50, 100)));
+}
+
+function assertSameWorkspaceTransfer(
+  personal: Transaction | undefined,
+  workspace: WorkspaceTransaction | undefined,
+  details: {
+    userId: string;
+    workspaceId: string;
+    asset: string;
+    amount: bigint;
+    personalDirection: "credit" | "debit";
+    workspaceDirection: "credit" | "debit";
+  },
+) {
+  if (!personal && !workspace) return false;
+  if (
+    !personal ||
+    !workspace ||
+    personal.userId !== details.userId ||
+    personal.asset !== details.asset ||
+    personal.direction !== details.personalDirection ||
+    BigInt(personal.amount) !== details.amount ||
+    workspace.workspaceId !== details.workspaceId ||
+    workspace.asset !== details.asset ||
+    workspace.direction !== details.workspaceDirection ||
+    BigInt(workspace.amount) !== details.amount
+  ) {
+    throw new Error("Wallet reference was already used for a different operation.");
+  }
+  return true;
+}
+
+/** Move funds from a personal Spurs wallet into a workspace wallet atomically and idempotently. */
+export async function transferUserToWorkspace(
+  userId: string,
+  workspaceId: string,
+  asset: string,
+  amount: string | number | bigint,
+  reference: string,
+  description?: string,
+) {
+  const value = assertAmount(asset, amount);
+  if (!reference) throw new Error("A transfer reference is required.");
+
+  return db.transaction(async (tx) => {
+    await lockAccount(tx, userId, asset);
+    await lockWorkspaceAccount(tx, workspaceId, asset);
+    const [existingPersonal] = await tx.select().from(transactions).where(eq(transactions.reference, reference)).limit(1);
+    const [existingWorkspace] = await tx
+      .select()
+      .from(workspaceTransactions)
+      .where(eq(workspaceTransactions.reference, reference))
+      .limit(1);
+    if (assertSameWorkspaceTransfer(existingPersonal, existingWorkspace, {
+      userId,
+      workspaceId,
+      asset,
+      amount: value,
+      personalDirection: "debit",
+      workspaceDirection: "credit",
+    })) {
+      return { debit: existingPersonal!, credit: existingWorkspace! };
+    }
+
+    const debitEntry = await post(tx, userId, asset, value, "debit", {
+      source: "transfer_out",
+      reference,
+      relatedRef: reference,
+      description: description ?? "Fund workspace wallet",
+    });
+    const creditEntry = await postWorkspace(tx, workspaceId, asset, value, "credit", {
+      source: "transfer_in",
+      reference,
+      relatedRef: reference,
+      description: description ?? "Received from personal Spurs wallet",
+    });
+    return { debit: debitEntry, credit: creditEntry };
+  });
+}
+
+/** Refund funds from a workspace wallet to a personal Spurs wallet atomically and idempotently. */
+export async function transferWorkspaceToUser(
+  workspaceId: string,
+  userId: string,
+  asset: string,
+  amount: string | number | bigint,
+  reference: string,
+  description?: string,
+) {
+  const value = assertAmount(asset, amount);
+  if (!reference) throw new Error("A transfer reference is required.");
+
+  return db.transaction(async (tx) => {
+    await lockAccount(tx, userId, asset);
+    await lockWorkspaceAccount(tx, workspaceId, asset);
+    const [existingPersonal] = await tx.select().from(transactions).where(eq(transactions.reference, reference)).limit(1);
+    const [existingWorkspace] = await tx
+      .select()
+      .from(workspaceTransactions)
+      .where(eq(workspaceTransactions.reference, reference))
+      .limit(1);
+    if (assertSameWorkspaceTransfer(existingPersonal, existingWorkspace, {
+      userId,
+      workspaceId,
+      asset,
+      amount: value,
+      personalDirection: "credit",
+      workspaceDirection: "debit",
+    })) {
+      return { debit: existingWorkspace!, credit: existingPersonal! };
+    }
+
+    const creditEntry = await post(tx, userId, asset, value, "credit", {
+      source: "transfer_in",
+      reference,
+      relatedRef: reference,
+      description: description ?? "Refund from workspace wallet",
+    });
+    const debitEntry = await postWorkspace(tx, workspaceId, asset, value, "debit", {
+      source: "transfer_out",
+      reference,
+      relatedRef: reference,
+      description: description ?? "Refund to personal Spurs wallet",
+    });
+    return { debit: debitEntry, credit: creditEntry };
+  });
+}
+
+/** Charge a workspace wallet for a provider purchase, with reference-based retries. */
+export async function debitWorkspace(
+  workspaceId: string,
+  asset: string,
+  amount: string | number | bigint,
+  reference: string,
+  description?: string,
+) {
+  const value = assertAmount(asset, amount);
+  if (!reference) throw new Error("A debit reference is required.");
+
+  return db.transaction(async (tx) => {
+    await lockWorkspaceAccount(tx, workspaceId, asset);
+    const [existing] = await tx
+      .select()
+      .from(workspaceTransactions)
+      .where(eq(workspaceTransactions.reference, reference))
+      .limit(1);
+    if (existing) {
+      if (
+        existing.workspaceId !== workspaceId ||
+        existing.asset !== asset ||
+        existing.direction !== "debit" ||
+        BigInt(existing.amount) !== value
+      ) {
+        throw new Error("Wallet reference was already used for a different operation.");
+      }
+      return existing;
+    }
+
+    return postWorkspace(tx, workspaceId, asset, value, "debit", {
+      source: "provider_purchase",
+      reference,
+      relatedRef: reference,
+      description: description ?? "VTU provider purchase",
+    });
   });
 }

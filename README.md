@@ -1,4 +1,18 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Spurs Wallet
+
+Spurs Wallet stores personal customer balances and Spurs Business workspace balances.
+Workspace accounts are separate from personal accounts; transfers between them are
+recorded atomically in both ledgers.
+
+## Database
+
+Apply `drizzle/0001_workspace_wallet_accounts.sql` to the Wallet database before
+deploying code that calls the workspace wallet endpoints. The migration is
+idempotent. `scripts/push.mjs` also creates these tables for a fresh database.
+
+Workspace wallet endpoints are internal-only and require the existing
+`x-internal-secret` service credential. Amounts are integer minor units, and
+transfer/debit references must be stable across retries.
 
 ## Getting Started
 

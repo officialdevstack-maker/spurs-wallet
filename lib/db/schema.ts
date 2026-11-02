@@ -53,6 +53,44 @@ export const transactions = wallet.table(
   ],
 );
 
+/** A workspace-owned balance, separate from every member's personal account. */
+export const workspaceAccounts = wallet.table(
+  "workspace_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    asset: text("asset").notNull(),
+    balance: numeric("balance", { precision: 38, scale: 0 }).notNull().default("0"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("workspace_accounts_workspace_asset_idx").on(t.workspaceId, t.asset)],
+);
+
+/** Immutable ledger for workspace balances; workspace IDs belong to Spurs Business. */
+export const workspaceTransactions = wallet.table(
+  "workspace_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull(),
+    accountId: uuid("account_id").notNull().references(() => workspaceAccounts.id, { onDelete: "restrict" }),
+    asset: text("asset").notNull(),
+    direction: text("direction").notNull(),
+    amount: numeric("amount", { precision: 38, scale: 0 }).notNull(),
+    balanceAfter: numeric("balance_after", { precision: 38, scale: 0 }).notNull(),
+    source: text("source").notNull(),
+    reference: text("reference").notNull(),
+    relatedRef: text("related_ref"),
+    description: text("description"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("workspace_transactions_reference_idx").on(t.reference),
+    index("workspace_transactions_workspace_idx").on(t.workspaceId),
+    index("workspace_transactions_related_idx").on(t.relatedRef),
+  ],
+);
+
 /** A user's dedicated bank account for funding by transfer (one per user). */
 export const virtualAccounts = wallet.table("virtual_accounts", {
   userId: text("user_id").primaryKey().references(() => spursUsers.id, { onDelete: "cascade" }),
@@ -185,6 +223,8 @@ export type BankAccount = typeof bankAccounts.$inferSelect;
 export type Settlement = typeof settlements.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
+export type WorkspaceAccount = typeof workspaceAccounts.$inferSelect;
+export type WorkspaceTransaction = typeof workspaceTransactions.$inferSelect;
 export type VirtualAccount = typeof virtualAccounts.$inferSelect;
 export type CryptoAddress = typeof cryptoAddresses.$inferSelect;
 export type CryptoWithdrawal = typeof cryptoWithdrawals.$inferSelect;
