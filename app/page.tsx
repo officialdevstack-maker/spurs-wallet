@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wallet, ArrowLeftRight, ShieldCheck, Coins, ArrowRight } from "lucide-react";
 import { getSession } from "@/lib/auth";
@@ -11,9 +12,9 @@ export default async function Landing() {
       <header className="sticky top-0 z-20 border-b border-neutral-200/70 bg-white/80 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/80">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5 sm:px-8">
           <Brand />
-          <a href="/auth/start" className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-700">
+          <Link href="/auth/start" className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-700">
             Sign in
-          </a>
+          </Link>
         </div>
       </header>
 
@@ -29,9 +30,9 @@ export default async function Landing() {
           already have.
         </p>
         <div className="mt-8 flex items-center justify-center">
-          <a href="/auth/start" className="flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-medium text-white transition hover:bg-emerald-700">
+          <Link href="/auth/start" className="flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-medium text-white transition hover:bg-emerald-700">
             Continue with Spurs <ArrowRight size={16} />
-          </a>
+          </Link>
         </div>
       </section>
 

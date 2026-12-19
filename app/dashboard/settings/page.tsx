@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { User, ShieldCheck, Coins, ExternalLink } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { ASSETS } from "@/lib/assets";
@@ -45,9 +46,9 @@ export default async function SettingsPage() {
           <a href={ACCOUNTS_URL} className="inline-flex h-9 items-center rounded-lg border border-neutral-300 px-4 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800">
             Security settings
           </a>
-          <a href="/auth/logout" className="inline-flex h-9 items-center rounded-lg border border-red-500/40 bg-red-500/5 px-4 text-sm font-medium text-red-600 hover:bg-red-500/10 dark:text-red-300">
+          <Link href="/auth/logout" className="inline-flex h-9 items-center rounded-lg border border-red-500/40 bg-red-500/5 px-4 text-sm font-medium text-red-600 hover:bg-red-500/10 dark:text-red-300">
             Sign out
-          </a>
+          </Link>
         </div>
       </Card>
     </div>

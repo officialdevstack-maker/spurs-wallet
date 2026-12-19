@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Wallet } from "lucide-react";
 
 const ERRORS: Record<string, string> = {
@@ -38,13 +39,13 @@ export default async function LoginPage({
           </div>
         )}
 
-        <a
+        <Link
           href="/auth/start"
           className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 font-medium text-white transition hover:bg-emerald-700"
         >
           <span className="grid h-5 w-5 place-items-center rounded bg-white/20 text-[11px] font-bold">S</span>
           Continue with Spurs
-        </a>
+        </Link>
 
         <p className="mt-6 text-center text-xs text-neutral-400">Protected by Spurs Cloud identity</p>
       </div>
