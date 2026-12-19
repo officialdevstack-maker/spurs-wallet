@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
-    "@spurs-cloud/accounts": "github:Delma60/spurs-account-js-sdk",
+    "@spurs/auth": "github:officialdevstack-maker/node-accounts-js-sdk#a4f5599",
     "@spurs-cloud/pay": "github:Delma60/spurs-pay-js-sdk",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.2",

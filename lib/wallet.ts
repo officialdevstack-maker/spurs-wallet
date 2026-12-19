@@ -137,7 +137,12 @@ async function postWorkspace(
   asset: string,
   amount: bigint,
   direction: "credit" | "debit",
-  opts: EntryOpts & { source: WorkspaceSource },
+  opts: {
+    source: WorkspaceSource;
+    reference?: string;
+    relatedRef?: string;
+    description?: string;
+  },
 ): Promise<WorkspaceTransaction> {
   const account = await lockWorkspaceAccount(tx, workspaceId, asset);
   const current = BigInt(account.balance);

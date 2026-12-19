@@ -1,4 +1,4 @@
-import { createSpursProxy } from "@spurs-cloud/accounts/next";
+import { createSpursProxy } from "@spurs/auth/next";
 
 // Gate the wallet behind the shared Spurs session. The landing, login bounce,
 // SSO handlers, the private service API and provider webhooks stay public.

@@ -26,7 +26,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
           <div className="ml-auto flex items-center gap-3">
             <AddMoney account={account} />
-            <AccountMenu name={user.name} email={user.email} />
+            <AccountMenu user={user} />
           </div>
         </header>
 

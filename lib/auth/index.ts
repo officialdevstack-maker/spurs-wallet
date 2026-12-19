@@ -1,18 +1,14 @@
-import { redirect } from "next/navigation";
-import { getSpursUser, spurs } from "@spurs-cloud/accounts/next";
-import type { SpursUser } from "@spurs-cloud/accounts";
+import type { SpursUser } from "@spurs/auth";
+import { spurs } from "@/lib/spurs";
 import { db, spursUsers } from "@/lib/db";
 import { ensureVirtualAccount } from "@/lib/virtual-account";
 
-/**
- * Auth is the shared Spurs session — one cookie issued by accounts covers every
- * Spurs app. All the OIDC/PKCE plumbing lives in `@spurs-cloud/accounts`.
- */
+/** Wallet's app-local session uses OIDC through the Node Accounts SDK. */
 export type Session = SpursUser;
 
 /** Current Spurs user in a server component / action, or null. */
 export async function getSession(): Promise<Session | null> {
-  return getSpursUser();
+  return spurs.getUser();
 }
 
 /**
@@ -26,11 +22,11 @@ async function ensureSpursUser(user: SpursUser): Promise<void> {
     .onConflictDoNothing();
 }
 
-/** Like getSession but bounces to Spurs Accounts when signed out. */
+/** Like getSession but bounces to Spurs sign-in when signed out. */
 export async function requireUser(): Promise<Session> {
-  const user = await getSession();
-  const returnTo = `${process.env.APP_URL ?? "https://wallet.spurs.com.ng"}/dashboard`;
-  if (!user) redirect(spurs().loginUrl(returnTo));
+  const appUrl = process.env.APP_URL;
+  if (!appUrl) throw new Error("APP_URL is required for Spurs sign-in.");
+  const user = await spurs.requireUser(new URL("/dashboard", appUrl).toString());
   await ensureSpursUser(user);
 
   // Give every wallet user a dedicated bank-transfer account (idempotent).

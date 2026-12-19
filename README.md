@@ -34,6 +34,22 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Spurs Accounts sign-in
+
+Wallet uses the `@spurs/auth` Node Accounts SDK for its Next.js session, proxy,
+and OIDC routes. Configure these server-side environment variables:
+
+- `APP_URL`: the public Wallet origin (for example, `https://wallet.spurs.com.ng`)
+- `SPURS_ISSUER`: the Accounts OIDC issuer (for example,
+  `https://accounts.spurs.com.ng/api/oidc`)
+- `SPURS_CLIENT_ID`: the Wallet OIDC client ID
+- `SPURS_CLIENT_SECRET`: set only for a confidential OIDC client
+- `SPURS_SESSION_SECRET`: a private random secret, for example generated with
+  `openssl rand -base64 32`
+
+Register `<APP_URL>/auth/callback` as the OIDC redirect URI. Keep the session
+secret in the runtime environment; do not put it in `next.config.ts`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

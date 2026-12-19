@@ -1,15 +1,12 @@
 "use client";
 
-import { SpursAccountMenu } from "@spurs-cloud/accounts/react";
+import type { SpursUser } from "@spurs/auth";
+import { SpursAccountMenu } from "@spurs/auth/react";
 
-/**
- * The shared Spurs account avatar, branded for Wallet (emerald). The component
- * itself lives in `@spurs-cloud/accounts` so every Spurs app shows the same menu.
- */
-export default function AccountMenu({ name, email }: { name?: string; email?: string }) {
+export default function AccountMenu({ user }: { user: SpursUser }) {
   return (
     <SpursAccountMenu
-      user={{ name, email }}
+      user={user}
       accent="#10b981"
       accentTo="#0d9488"
       signOutUrl="/auth/logout"
