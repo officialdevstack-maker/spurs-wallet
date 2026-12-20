@@ -34,7 +34,7 @@ export async function requireUser(): Promise<Session> {
     await ensureProviderVirtualAccounts(user);
   } catch (error) {
     console.error("Could not provision Wallet provider funding accounts; provisioning will retry.", {
-      error,
+      error: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
     });
   }
 

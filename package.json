@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "activity:backfill:pay2": "node scripts/backfill-pay2-activity.mjs",
-    "db:migrate:workspace-wallet": "node scripts/migrate-workspace-wallet.mjs"
+    "db:migrate:workspace-wallet": "node scripts/migrate-workspace-wallet.mjs",
+    "db:migrate:provider-virtual-accounts": "node scripts/migrate-provider-virtual-accounts.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",

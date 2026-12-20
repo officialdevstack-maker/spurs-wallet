@@ -10,6 +10,16 @@ Apply `drizzle/0001_workspace_wallet_accounts.sql` to the Wallet database before
 deploying code that calls the workspace wallet endpoints. The migration is
 idempotent. `scripts/push.mjs` also creates these tables for a fresh database.
 
+Apply the provider virtual accounts migration before deploying code that loads
+the dashboard:
+
+```bash
+npm run db:migrate:provider-virtual-accounts
+```
+
+It creates the `wallet.provider_virtual_accounts` table and indexes if they do
+not already exist.
+
 Workspace wallet endpoints are internal-only and require the existing
 `x-internal-secret` service credential. Amounts are integer minor units, and
 transfer/debit references must be stable across retries.
@@ -66,7 +76,8 @@ Configure these server-only Wallet environment variables:
 Map that service client's exact ID to the `wallet` product in Pay-2's
 `SERVICE_CLIENTS` setting (or Admin 2's Pay runtime configuration), for example
 `<client-id>=wallet`. Do not reuse the browser OIDC client or expose the secret
-to client-side code.
+to client-side code. These service credentials are separate from
+`SPURS_CLIENT_ID` and `SPURS_CLIENT_SECRET`, which are used for Wallet sign-in.
 
 Create the Wallet outbox table by running `node scripts/push.mjs` against the
 Wallet database before deploying activity-sync code. New ledger entries enqueue
@@ -85,6 +96,10 @@ transfer provider. Add the Pay-2 Wallet-funding migration before enabling provid
 settings. The top-up screen displays each active account independently.
 Flutterwave card and USSD top-ups use Flutterwave-hosted checkout; PaymentPoint
 currently provides bank transfer only. Wallet never collects card details.
+Account provisioning also requires a verified BVN and name in Spurs Accounts,
+an email on the Wallet profile, and at least one enabled bank-transfer provider.
+Provisioning errors do not block the dashboard; the request is retried on a
+later visit.
 
 Set `INTERNAL_API_SECRET` in Wallet and configure the same value as
 `WALLET_INTERNAL_SECRET` in Admin 2; set `WALLET_API_URL` to Wallet's server origin
