@@ -1,11 +1,11 @@
 import { CreditCard, Landmark } from "lucide-react";
 import { startTopupAction } from "@/app/dashboard/actions";
 import { requireUser } from "@/lib/auth";
-import { getVirtualAccount } from "@/lib/virtual-account";
+import { getFundingAccounts } from "@/lib/virtual-account";
 
 export default async function TopupPage() {
   const user = await requireUser();
-  const account = await getVirtualAccount(user.sub);
+  const accounts = await getFundingAccounts(user.sub);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -19,8 +19,11 @@ export default async function TopupPage() {
           <Landmark size={18} className="text-emerald-600 dark:text-emerald-400" />
           Bank transfer
         </h2>
-        {account ? (
-          <>
+        {accounts.length > 0 ? (
+          <div className="mt-4 space-y-3">
+            {accounts.map((account) => (
+            <div key={`${account.provider}:${account.accountNumber}`} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+            <h3 className="text-sm font-semibold">{account.provider === "flutterwave" ? "Flutterwave" : account.provider === "paymentpoint" ? "PaymentPoint" : account.provider}</h3>
             <dl className="mt-4 divide-y divide-neutral-200 rounded-xl border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 <dt className="text-sm text-neutral-500">Bank</dt>
@@ -35,8 +38,10 @@ export default async function TopupPage() {
                 <dd className="text-sm font-medium">{account.accountName}</dd>
               </div>
             </dl>
-            <p className="mt-3 text-sm text-neutral-500">Transfers to this account are added to your wallet automatically.</p>
-          </>
+            </div>
+            ))}
+            <p className="text-sm text-neutral-500">Transfers to any listed account are added to your Wallet balance automatically.</p>
+          </div>
         ) : (
           <p role="status" className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             Your dedicated bank account is not available yet. Please try again shortly or add money online below.

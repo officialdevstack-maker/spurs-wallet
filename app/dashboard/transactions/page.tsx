@@ -8,7 +8,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const user = await requireUser();
   const { asset } = await searchParams;
   const active = asset && asset in ASSETS ? asset : undefined;
-  const { items, error } = await getPay2Activity(user.sub, active);
+  const activity = await getPay2Activity(user.sub, active);
 
   const chips = [{ code: "", label: "All" }, ...Object.keys(ASSETS).map((c) => ({ code: c, label: c }))];
 
@@ -36,12 +36,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       </div>
 
       <Card>
-        {error ? (
+        {activity.items === null ? (
           <p role="alert" className="px-5 py-10 text-center text-sm text-red-600 dark:text-red-400">
-            {error}
+            {activity.error}
           </p>
         ) : (
-          <UnifiedTxnList items={items} empty={active ? `No ${active} transactions yet.` : "No transactions yet."} />
+          <UnifiedTxnList items={activity.items} empty={active ? `No ${active} transactions yet.` : "No transactions yet."} />
         )}
       </Card>
     </div>

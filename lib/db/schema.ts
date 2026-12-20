@@ -132,6 +132,26 @@ export const virtualAccounts = wallet.table("virtual_accounts", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const providerVirtualAccounts = wallet.table(
+  "provider_virtual_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => spursUsers.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    bankName: text("bank_name"),
+    accountNumber: text("account_number"),
+    accountName: text("account_name"),
+    status: text("status").notNull().default("creating"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("provider_virtual_accounts_user_provider_idx").on(t.userId, t.provider),
+    uniqueIndex("provider_virtual_accounts_account_number_idx").on(t.accountNumber),
+    index("provider_virtual_accounts_user_idx").on(t.userId),
+  ],
+);
+
 /** A dedicated on-chain deposit address for a user, per (asset, network).
  * Like a virtual bank account, but for crypto — funds sent here credit the wallet. */
 export const cryptoAddresses = wallet.table(

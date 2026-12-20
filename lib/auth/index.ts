@@ -1,7 +1,7 @@
 import type { SpursUser } from "@spurs/auth";
 import { spurs } from "@/lib/spurs";
 import { db, spursUsers } from "@/lib/db";
-import { ensureVirtualAccount } from "@/lib/virtual-account";
+import { ensureProviderVirtualAccounts } from "@/lib/virtual-account";
 
 /** Wallet's app-local session uses OIDC through the Node Accounts SDK. */
 export type Session = SpursUser;
@@ -29,13 +29,13 @@ export async function requireUser(): Promise<Session> {
   const user = await spurs.requireUser(new URL("/dashboard", appUrl).toString());
   await ensureSpursUser(user);
 
-  // Give every wallet user a dedicated bank-transfer account (idempotent).
-  // Best-effort: if Pay is unreachable, the wallet still works — the account
-  // is provisioned on a later visit.
+  // Provision every enabled transfer provider independently; failures are retried on later visits.
   try {
-    await ensureVirtualAccount(user.sub, user.name ?? user.email ?? "Spurs user");
-  } catch {
-    /* provisioning is retried on the next request */
+    await ensureProviderVirtualAccounts(user);
+  } catch (error) {
+    console.error("Could not provision Wallet provider funding accounts; provisioning will retry.", {
+      error,
+    });
   }
 
   return user;

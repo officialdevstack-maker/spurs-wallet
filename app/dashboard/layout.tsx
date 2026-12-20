@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { getVirtualAccount } from "@/lib/virtual-account";
+import { getFundingAccounts } from "@/lib/virtual-account";
 import Sidebar from "@/components/Sidebar";
 import MobileNav from "@/components/MobileNav";
 import AddMoney from "@/components/AddMoney";
@@ -8,8 +8,10 @@ import { Wallet } from "lucide-react";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const va = await getVirtualAccount(user.sub);
-  const account = va ? { bankName: va.bankName, accountNumber: va.accountNumber, accountName: va.accountName } : null;
+  const [va] = await getFundingAccounts(user.sub);
+  const account = va?.bankName && va.accountNumber && va.accountName
+    ? { bankName: va.bankName, accountNumber: va.accountNumber, accountName: va.accountName }
+    : null;
 
   return (
     <div className="min-h-screen flex-1 bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">

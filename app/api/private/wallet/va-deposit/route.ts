@@ -8,7 +8,10 @@ import { creditVirtualAccountDeposit } from "@/lib/virtual-account";
 // Idempotent on `reference`, so a replayed webhook credits at most once.
 const Schema = z.object({
   accountNumber: z.string(),
-  amount: z.number().int().positive(),
+  amount: z.union([
+    z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    z.string().regex(/^[1-9]\d{0,37}$/),
+  ]),
   reference: z.string().min(1),
 });
 
