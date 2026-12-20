@@ -1,17 +1,13 @@
 import { createServiceClient } from "@spurs/auth/service";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, providerVirtualAccounts, virtualAccounts, type VirtualAccount } from "@/lib/db";
-import { getUserBvn } from "./accounts-client";
+import { db, providerVirtualAccounts, virtualAccounts } from "@/lib/db";
 import { creditOnce } from "@/lib/wallet";
 import { maybeAwardFirstDeposit } from "@/lib/bonus";
 
 // The Wallet doesn't own a bank relationship — Spurs Pay does. So we ask Pay to
 // provision a dedicated NUBAN through whichever processor the admin has chosen
 // (Flutterwave / PaymentPoint / Moniepoint), then store it against the user.
-const PAY_URL = process.env.PAY_INTERNAL_URL ?? "http://localhost:3100";
-const SECRET = process.env.INTERNAL_API_SECRET ?? "";
-
 export async function getVirtualAccount(userId: string): Promise<VirtualAccount | null> {
   const [va] = await db.select().from(virtualAccounts).where(eq(virtualAccounts.userId, userId)).limit(1);
   return va ?? null;
@@ -26,7 +22,6 @@ const providerAccountsResponse = z.object({
     bankName: z.string().nullable(),
   })),
 });
-
 function getPay2Client() {
   const issuer = process.env.SPURS_ISSUER;
   const clientId = process.env.SPURS_SERVICE_CLIENT_ID;
@@ -107,40 +102,6 @@ export async function getFundingAccounts(userId: string) {
     accountName: legacy.accountName,
     status: "active",
   }] : [];
-}
-
-/**
- * Give a user a dedicated funding account, provisioning one on first use.
- * Idempotent — a user only ever has one. Called when the user is created.
- */
-export async function ensureVirtualAccount(userId: string, customerName: string): Promise<VirtualAccount> {
-  const existing = await getVirtualAccount(userId);
-  if (existing) return existing;
-
-  const bvn = await getUserBvn(userId);
-  const res = await fetch(`${PAY_URL}/api/private/virtual-accounts`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-internal-secret": SECRET },
-    cache: "no-store",
-    body: JSON.stringify({ reference: userId, customerName, mode: "live", ...(bvn ? { bvn } : {}) }),
-  });
-  if (!res.ok) throw new Error("Could not provision a funding account");
-  const { data } = await res.json();
-
-  const [va] = await db
-    .insert(virtualAccounts)
-    .values({
-      userId,
-      bankName: data.bankName,
-      accountNumber: data.accountNumber,
-      accountName: data.accountName,
-      provider: data.provider ?? "sandbox",
-      providerRef: data.providerRef ?? null,
-    })
-    .onConflictDoNothing({ target: virtualAccounts.userId })
-    .returning();
-
-  return va ?? (await getVirtualAccount(userId))!;
 }
 
 /**

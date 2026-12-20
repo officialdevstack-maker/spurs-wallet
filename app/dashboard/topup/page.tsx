@@ -68,11 +68,22 @@ export default async function TopupPage() {
               className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none focus:border-emerald-500 dark:border-neutral-700 dark:bg-neutral-950"
             />
           </div>
+          <div>
+            <label htmlFor="method" className="mb-1.5 block text-sm font-medium">Payment method</label>
+            <select
+              id="method"
+              name="method"
+              className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm dark:border-neutral-700 dark:bg-neutral-950"
+            >
+              <option value="card">Card</option>
+              <option value="ussd">USSD</option>
+            </select>
+          </div>
           <button
             type="submit"
             className="flex h-11 w-full items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white transition hover:bg-emerald-700"
           >
-            Continue to payment
+            Continue to secure checkout
           </button>
         </form>
       </section>

@@ -11,7 +11,10 @@ import { isAsset } from "@/lib/assets";
 const Schema = z.object({
   user: z.string().min(1),
   asset: z.string(),
-  amount: z.number().int().positive(),
+  amount: z.union([
+    z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    z.string().regex(/^[1-9]\d{0,37}$/),
+  ]),
   source: z.enum(["task_reward", "gift_card", "top_up", "transfer_in", "crypto_deposit", "referral_bonus", "signup_bonus"]).optional(),
   reference: z.string().min(3),
   description: z.string().max(200).optional(),

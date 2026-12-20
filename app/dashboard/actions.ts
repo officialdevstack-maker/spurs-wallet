@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
-import { startTopup } from "@/lib/topup";
+import { startHostedTopup } from "@/lib/topup";
 import { transfer, convert, debit, getBalance, sentTodayMinor } from "@/lib/wallet";
 import { db, spursUsers } from "@/lib/db";
 import { getAsset, isAsset, DEFAULT_ASSET, toMinorUnits, formatAsset } from "@/lib/assets";
@@ -39,8 +39,12 @@ export async function startTopupAction(formData: FormData) {
     if (assetCode === "NGN" && BigInt(minor) < s.minTopupMinor) {
       throw new Error(`Minimum top-up is ${formatAsset(s.minTopupMinor.toString(), "NGN")}`);
     }
-    const returnUrl = `${process.env.APP_URL}/dashboard/topup/return`;
-    ({ checkoutUrl } = await startTopup(user.sub, minor, assetCode, returnUrl));
+    if (assetCode !== "NGN") throw new Error("Online card and USSD top-ups currently support NGN only.");
+    ({ checkoutUrl } = await startHostedTopup(
+      user,
+      minor,
+      String(formData.get("method") ?? "card") === "ussd" ? "ussd" : "card",
+    ));
   } catch (e) {
     redirect(`/dashboard?error=${encodeURIComponent((e as Error).message)}`);
   }

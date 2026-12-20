@@ -2,6 +2,8 @@
 // @spurs-cloud/pay (SpursPayInternal). This module keeps the original function
 // names + shape so lib/topup.ts doesn't change.
 import { SpursPayInternal } from "@spurs-cloud/pay";
+import { createServiceClient } from "@spurs/auth/service";
+import { z } from "zod";
 
 // PAY_INTERNAL_URL overrides the SDK's baked-in production URL for local dev.
 const pay = () => new SpursPayInternal({ baseUrl: process.env.PAY_INTERNAL_URL, internalSecret: process.env.INTERNAL_API_SECRET });
@@ -30,6 +32,77 @@ export async function createPayPayment(input: {
 
 export async function getPayPayment(reference: string): Promise<PayPayment | null> {
   return (await pay().getPayment(reference)) as unknown as PayPayment | null;
+}
+
+const pay2CheckoutResult = z.object({
+  reference: z.string().regex(/^SPY_[A-Z0-9]{16}$/),
+  checkoutUrl: z.string().url(),
+  replayed: z.boolean(),
+});
+const pay2CheckoutStatus = z.object({
+  status: z.enum(["creating", "pending", "credited", "failed", "unknown", "not_found"]),
+  amountKobo: z.string().regex(/^\d+$/).optional(),
+});
+
+function getPay2Client() {
+  const issuer = process.env.SPURS_ISSUER;
+  const clientId = process.env.SPURS_SERVICE_CLIENT_ID;
+  const clientSecret = process.env.SPURS_SERVICE_CLIENT_SECRET;
+  if (!issuer || !clientId || !clientSecret) {
+    throw new Error("Wallet-to-Pay-2 checkout is not configured.");
+  }
+  return createServiceClient({ issuer, clientId, clientSecret, scope: "pay:service" });
+}
+
+function getPay2Endpoint(path: string) {
+  const base = process.env.PAY2_API_URL;
+  if (!base) throw new Error("PAY2_API_URL is required for Wallet checkout.");
+  return `${base.replace(/\/+$/, "")}${path}`;
+}
+
+export async function createPay2Checkout(input: {
+  sub: string;
+  name: string;
+  email: string;
+  amountKobo: number;
+  method: "card" | "ussd";
+  idempotencyKey: string;
+}) {
+  const response = await getPay2Client().fetch(getPay2Endpoint("/api/service/funding/checkout"), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": input.idempotencyKey,
+    },
+    body: JSON.stringify({
+      sub: input.sub,
+      name: input.name,
+      email: input.email,
+      amountKobo: String(input.amountKobo),
+      method: input.method,
+    }),
+    signal: AbortSignal.timeout(15_000),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`Pay-2 checkout returned HTTP ${response.status}.`);
+  const parsed = pay2CheckoutResult.safeParse(await response.json());
+  if (!parsed.success) throw new Error("Pay-2 returned an invalid checkout response.");
+  return parsed.data;
+}
+
+export async function getPay2CheckoutStatus(sub: string, reference: string) {
+  const url = new URL(getPay2Endpoint("/api/service/funding/checkout"));
+  url.searchParams.set("sub", sub);
+  url.searchParams.set("reference", reference);
+  const response = await getPay2Client().fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`Pay-2 checkout status returned HTTP ${response.status}.`);
+  const parsed = pay2CheckoutStatus.safeParse(await response.json());
+  if (!parsed.success) throw new Error("Pay-2 returned an invalid checkout status.");
+  return parsed.data;
 }
 
 /* ----------------------- bank rails (withdrawals) ------------------------ */
