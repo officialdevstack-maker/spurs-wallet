@@ -27,6 +27,22 @@ try {
     "description" text,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL)`;
 
+  await sql`CREATE TABLE IF NOT EXISTS "wallet"."activity_outbox" (
+    "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+    "transaction_id" uuid NOT NULL UNIQUE,
+    "payload" jsonb NOT NULL,
+    "attempts" integer DEFAULT 0 NOT NULL,
+    "next_attempt_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "sent_at" timestamp with time zone,
+    "last_error" text,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+
+  await sql`DO $$ BEGIN
+    ALTER TABLE "wallet"."activity_outbox"
+      ADD CONSTRAINT "activity_outbox_transaction_id_transactions_id_fk"
+      FOREIGN KEY ("transaction_id") REFERENCES "wallet"."transactions"("id") ON DELETE cascade;
+  EXCEPTION WHEN duplicate_object THEN null; END $$`;
+
   await sql`CREATE TABLE IF NOT EXISTS "wallet"."workspace_accounts" (
     "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
     "workspace_id" uuid NOT NULL,
@@ -79,6 +95,7 @@ try {
 
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS "accounts_user_asset_idx" ON "wallet"."accounts" ("user_id","asset")`;
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS "transactions_reference_idx" ON "wallet"."transactions" ("reference")`;
+  await sql`CREATE INDEX IF NOT EXISTS "activity_outbox_pending_idx" ON "wallet"."activity_outbox" ("sent_at","next_attempt_at")`;
   await sql`CREATE INDEX IF NOT EXISTS "transactions_user_idx" ON "wallet"."transactions" ("user_id")`;
   await sql`CREATE INDEX IF NOT EXISTS "transactions_related_idx" ON "wallet"."transactions" ("related_ref")`;
 

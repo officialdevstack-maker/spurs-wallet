@@ -53,6 +53,35 @@ export const transactions = wallet.table(
   ],
 );
 
+export const activityOutbox = wallet.table(
+  "activity_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .unique()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    payload: jsonb("payload").$type<{
+      sub: string;
+      reference: string;
+      asset: string;
+      decimals: number;
+      direction: "credit" | "debit";
+      amountMinor: string;
+      source: string;
+      relatedRef: string | null;
+      description: string | null;
+      occurredAt: string;
+    }>().notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).defaultNow().notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("activity_outbox_pending_idx").on(t.sentAt, t.nextAttemptAt)],
+);
+
 /** A workspace-owned balance, separate from every member's personal account. */
 export const workspaceAccounts = wallet.table(
   "workspace_accounts",

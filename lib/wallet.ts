@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import {
   accounts,
   transactions,
+  activityOutbox,
   workspaceAccounts,
   workspaceTransactions,
   type Transaction,
@@ -9,7 +10,8 @@ import {
 } from "@/lib/db/schema";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
-import { isAsset } from "@/lib/assets";
+import { getAsset, isAsset } from "@/lib/assets";
+import { flushActivityOutbox } from "@/lib/activity-sync";
 
 export type Source =
   | "top_up" | "gift_card" | "crypto_deposit"
@@ -126,6 +128,21 @@ async function post(tx: Tx, userId: string, asset: string, amount: bigint, direc
       description: opts.description ?? null,
     })
     .returning();
+  await tx.insert(activityOutbox).values({
+    transactionId: t.id,
+    payload: {
+      sub: userId,
+      reference: t.reference,
+      asset,
+      decimals: getAsset(asset).decimals,
+      direction,
+      amountMinor: amount.toString(),
+      source: opts.source,
+      relatedRef: opts.relatedRef ?? null,
+      description: opts.description ?? null,
+      occurredAt: t.createdAt.toISOString(),
+    },
+  });
   return t;
 }
 
@@ -181,13 +198,17 @@ function assertAmount(asset: string, amount: string | number | bigint): bigint {
 /** Add funds to a user's balance in an asset. */
 export async function credit(userId: string, asset: string, amount: string | number | bigint, opts: EntryOpts) {
   const amt = assertAmount(asset, amount);
-  return db.transaction((tx) => post(tx, userId, asset, amt, "credit", opts));
+  const result = await db.transaction((tx) => post(tx, userId, asset, amt, "credit", opts));
+  await flushActivityOutbox();
+  return result;
 }
 
 /** Remove funds from a user's balance (throws if insufficient). */
 export async function debit(userId: string, asset: string, amount: string | number | bigint, opts: EntryOpts) {
   const amt = assertAmount(asset, amount);
-  return db.transaction((tx) => post(tx, userId, asset, amt, "debit", opts));
+  const result = await db.transaction((tx) => post(tx, userId, asset, amt, "debit", opts));
+  await flushActivityOutbox();
+  return result;
 }
 
 /** Credit exactly once for a given external ref+source (idempotent top-ups). */
@@ -198,7 +219,7 @@ export async function creditOnce(
   opts: EntryOpts & { relatedRef: string },
 ): Promise<Transaction> {
   const amt = assertAmount(asset, amount);
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
       .from(transactions)
@@ -207,6 +228,8 @@ export async function creditOnce(
     if (existing) return existing;
     return post(tx, userId, asset, amt, "credit", opts);
   });
+  await flushActivityOutbox();
+  return result;
 }
 
 /** Move funds between two users in the same asset, atomically. */
@@ -220,11 +243,13 @@ export async function transfer(
   const amt = assertAmount(asset, amount);
   if (fromUser === toUser) throw new Error("You can't send money to yourself");
   const group = "trf_" + randomBytes(8).toString("hex");
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const out = await post(tx, fromUser, asset, amt, "debit", { source: "transfer_out", relatedRef: group, description: description ?? "Sent" });
     const inn = await post(tx, toUser, asset, amt, "credit", { source: "transfer_in", relatedRef: group, description: description ?? "Received" });
     return { group, debit: out, credit: inn };
   });
+  await flushActivityOutbox();
+  return result;
 }
 
 /** Convert one asset to another as a linked debit + credit at a given rate. */
@@ -236,11 +261,13 @@ export async function convert(
   const debitAmt = assertAmount(from.asset, from.amount);
   const creditAmt = assertAmount(to.asset, to.amount);
   const group = "cvt_" + randomBytes(8).toString("hex");
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const out = await post(tx, userId, from.asset, debitAmt, "debit", { source: "conversion", relatedRef: group, description: `Convert to ${to.asset}` });
     const inn = await post(tx, userId, to.asset, creditAmt, "credit", { source: "conversion", relatedRef: group, description: `Convert from ${from.asset}` });
     return { group, debit: out, credit: inn };
   });
+  await flushActivityOutbox();
+  return result;
 }
 
 /** Workspace balances remain separate from personal balances and are denominated in minor units. */
