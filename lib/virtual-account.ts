@@ -21,6 +21,10 @@ const providerAccountsResponse = z.object({
     bankName: z.string().nullable(),
   })),
 });
+const providerAccountsErrorResponse = z.object({
+  error: z.object({ message: z.string() }),
+});
+
 export async function ensureProviderVirtualAccounts(user: {
   sub: string;
   name?: string | null;
@@ -33,8 +37,14 @@ export async function ensureProviderVirtualAccounts(user: {
   if (!baseUrl) throw new Error("PAY2_API_URL is required for funding account provisioning.");
   const secret = process.env.INTERNAL_API_SECRET;
   if (!secret) throw new Error("INTERNAL_API_SECRET is required for funding account provisioning.");
-  const response = await fetch(
+  const endpoint = new URL(
     `${baseUrl.replace(/\/+$/, "")}/api/private/wallet/funding/accounts`,
+  );
+  if (process.env.NODE_ENV === "production" && endpoint.protocol !== "https:") {
+    throw new Error("PAY2_API_URL must use HTTPS for funding account provisioning.");
+  }
+  const response = await fetch(
+    endpoint,
     {
       method: "POST",
       headers: {
@@ -48,7 +58,10 @@ export async function ensureProviderVirtualAccounts(user: {
     },
   );
   if (!response.ok) {
-    throw new Error(`Pay-2 funding account provisioning returned HTTP ${response.status}.`);
+    const body = await response.json().catch(() => null);
+    const error = providerAccountsErrorResponse.safeParse(body);
+    const detail = error.success ? ` ${error.data.error.message}` : "";
+    throw new Error(`Pay-2 funding account provisioning returned HTTP ${response.status}.${detail}`);
   }
   const parsed = providerAccountsResponse.safeParse(await response.json());
   if (!parsed.success) throw new Error("Pay-2 returned invalid funding account details.");
