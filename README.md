@@ -26,6 +26,10 @@ transfer/debit references must be stable across retries.
 
 ## Getting Started
 
+Copy `.env.example` to `.env` and fill in the required database and sign-in
+settings before starting the development server. Keep `.env` private; never
+commit real credentials.
+
 First, run the development server:
 
 ```bash
@@ -78,6 +82,8 @@ Map that service client's exact ID to the `wallet` product in Pay-2's
 `<client-id>=wallet`. Do not reuse the browser OIDC client or expose the secret
 to client-side code. These service credentials are separate from
 `SPURS_CLIENT_ID` and `SPURS_CLIENT_SECRET`, which are used for Wallet sign-in.
+This OAuth service integration is used for checkout and activity APIs; funding
+account provisioning uses the shared internal API secret described below.
 
 Create the Wallet outbox table by running `node scripts/push.mjs` against the
 Wallet database before deploying activity-sync code. New ledger entries enqueue
@@ -102,10 +108,11 @@ Provisioning errors do not block the dashboard; the request is retried on a
 later visit.
 
 Set `INTERNAL_API_SECRET` in Wallet and configure the same value as
-`WALLET_INTERNAL_SECRET` in Admin 2; set `WALLET_API_URL` to Wallet's server origin
-and `WALLET_APP_URL` to its public origin. Pay-2 calls Wallet's protected internal
-credit routes after provider webhook verification. These settlement calls are
-idempotent and credit the Wallet ledger; Pay-2 does not own Wallet balances.
+`WALLET_INTERNAL_SECRET` in Admin 2. Pay-2 uses this shared secret for its private
+Wallet calls and Wallet uses it when requesting funding accounts from Pay-2.
+Set `WALLET_API_URL` to Wallet's server origin and `WALLET_APP_URL` to its public
+origin. Settlement calls are idempotent and credit the Wallet ledger; Pay-2 does
+not own Wallet balances.
 
 ## Learn More
 

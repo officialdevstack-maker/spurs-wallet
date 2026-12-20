@@ -1,4 +1,3 @@
-import { createServiceClient } from "@spurs/auth/service";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, providerVirtualAccounts, virtualAccounts, type VirtualAccount } from "@/lib/db";
@@ -22,16 +21,6 @@ const providerAccountsResponse = z.object({
     bankName: z.string().nullable(),
   })),
 });
-function getPay2Client() {
-  const issuer = process.env.SPURS_ISSUER;
-  const clientId = process.env.SPURS_SERVICE_CLIENT_ID;
-  const clientSecret = process.env.SPURS_SERVICE_CLIENT_SECRET;
-  if (!issuer || !clientId || !clientSecret) {
-    throw new Error("Wallet-to-Pay-2 funding account provisioning is not configured.");
-  }
-  return createServiceClient({ issuer, clientId, clientSecret, scope: "pay:service" });
-}
-
 export async function ensureProviderVirtualAccounts(user: {
   sub: string;
   name?: string | null;
@@ -42,11 +31,17 @@ export async function ensureProviderVirtualAccounts(user: {
   }
   const baseUrl = process.env.PAY2_API_URL;
   if (!baseUrl) throw new Error("PAY2_API_URL is required for funding account provisioning.");
-  const response = await getPay2Client().fetch(
-    `${baseUrl.replace(/\/+$/, "")}/api/service/funding/accounts`,
+  const secret = process.env.INTERNAL_API_SECRET;
+  if (!secret) throw new Error("INTERNAL_API_SECRET is required for funding account provisioning.");
+  const response = await fetch(
+    `${baseUrl.replace(/\/+$/, "")}/api/private/wallet/funding/accounts`,
     {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        "x-internal-secret": secret,
+      },
       body: JSON.stringify({ sub: user.sub, name: user.name, email: user.email }),
       signal: AbortSignal.timeout(15_000),
       cache: "no-store",
