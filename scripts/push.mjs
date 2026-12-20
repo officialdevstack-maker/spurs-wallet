@@ -37,7 +37,8 @@ try {
     "status" text DEFAULT 'creating' NOT NULL,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT "provider_virtual_accounts_status_check" CHECK ("status" IN ('creating', 'active', 'failed', 'unknown)))`;
+    CONSTRAINT "provider_virtual_accounts_provider_check" CHECK ("provider" IN ('flutterwave', 'paymentpoint')),
+    CONSTRAINT "provider_virtual_accounts_status_check" CHECK ("status" IN ('creating', 'active', 'failed', 'unknown'))`;
 
   await sql`CREATE TABLE IF NOT EXISTS "wallet"."activity_outbox" (
     "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

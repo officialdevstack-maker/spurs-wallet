@@ -65,7 +65,16 @@ export function formatAssetDisplay(minor: string | bigint | number, code: string
 /** Convert a human decimal string (e.g. "0.005") to exact minor units for an asset. */
 export function toMinorUnits(value: string, code: string): bigint {
   const asset = getAsset(code);
-  const [whole = "0", frac = ""] = value.trim().replace(/,/g, "").split(".");
-  const fracPadded = (frac + "0".repeat(asset.decimals)).slice(0, asset.decimals);
-  return BigInt(whole || "0") * 10n ** BigInt(asset.decimals) + BigInt(fracPadded || "0");
+  const normalized = value.trim().replace(/,/g, "");
+  const match = /^(\d{1,30})(?:\.(\d+))?$/.exec(normalized);
+  if (!match) throw new Error("Enter a valid positive amount");
+
+  const whole = match[1];
+  const frac = match[2] ?? "";
+  if (frac.length > asset.decimals) {
+    throw new Error(`${code} supports at most ${asset.decimals} decimal places`);
+  }
+
+  const fracPadded = frac.padEnd(asset.decimals, "0");
+  return BigInt(whole) * 10n ** BigInt(asset.decimals) + BigInt(fracPadded || "0");
 }

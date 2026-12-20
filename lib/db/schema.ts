@@ -2,7 +2,8 @@
 // A multi-asset store of value: one account per (user, asset), plus a ledger.
 // Amounts are exact integer minor units stored as `numeric` (never floats) so
 // crypto precision (BTC 8dp, USDT 6dp) is safe alongside fiat (NGN/USD 2dp).
-import { pgSchema, text, uuid, numeric, integer, jsonb, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgSchema, text, uuid, numeric, integer, jsonb, timestamp, index, uniqueIndex, check } from "drizzle-orm/pg-core";
 
 // Ref to the shared user table (owned by baas). The Wallet upserts id/name/email
 // on SSO login so its foreign keys resolve; other columns are managed elsewhere.
@@ -149,6 +150,12 @@ export const providerVirtualAccounts = wallet.table(
     uniqueIndex("provider_virtual_accounts_user_provider_idx").on(t.userId, t.provider),
     uniqueIndex("provider_virtual_accounts_account_number_idx").on(t.accountNumber),
     index("provider_virtual_accounts_user_idx").on(t.userId),
+    check("provider_virtual_accounts_provider_check", sql`${t.provider} in ('flutterwave', 'paymentpoint')`),
+    check("provider_virtual_accounts_status_check", sql`${t.status} in ('creating', 'active', 'failed', 'unknown')`),
+    check(
+      "provider_virtual_accounts_account_number_check",
+      sql`${t.accountNumber} is null or ${t.accountNumber} ~ '^[0-9]{8,20}$'`,
+    ),
   ],
 );
 

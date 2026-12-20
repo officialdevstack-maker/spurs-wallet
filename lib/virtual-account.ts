@@ -1,7 +1,7 @@
 import { createServiceClient } from "@spurs/auth/service";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, providerVirtualAccounts, virtualAccounts } from "@/lib/db";
+import { db, providerVirtualAccounts, virtualAccounts, type VirtualAccount } from "@/lib/db";
 import { creditOnce } from "@/lib/wallet";
 import { maybeAwardFirstDeposit } from "@/lib/bonus";
 

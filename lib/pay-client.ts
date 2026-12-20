@@ -43,6 +43,12 @@ const pay2CheckoutStatus = z.object({
   status: z.enum(["creating", "pending", "credited", "failed", "unknown", "not_found"]),
   amountKobo: z.string().regex(/^\d+$/).optional(),
 });
+const pay2Methods = z.object({
+  methods: z.array(z.object({
+    id: z.enum(["card", "ussd"]),
+    providers: z.array(z.enum(["flutterwave", "paymentpoint"])),
+  })),
+});
 
 function getPay2Client() {
   const issuer = process.env.SPURS_ISSUER;
@@ -103,6 +109,18 @@ export async function getPay2CheckoutStatus(sub: string, reference: string) {
   const parsed = pay2CheckoutStatus.safeParse(await response.json());
   if (!parsed.success) throw new Error("Pay-2 returned an invalid checkout status.");
   return parsed.data;
+}
+
+export async function getPay2CheckoutMethods() {
+  const response = await getPay2Client().fetch(getPay2Endpoint("/api/service/funding/methods"), {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`Pay-2 payment methods returned HTTP ${response.status}.`);
+  const parsed = pay2Methods.safeParse(await response.json());
+  if (!parsed.success) throw new Error("Pay-2 returned invalid payment method settings.");
+  return parsed.data.methods;
 }
 
 /* ----------------------- bank rails (withdrawals) ------------------------ */

@@ -2,10 +2,17 @@ import { CreditCard, Landmark } from "lucide-react";
 import { startTopupAction } from "@/app/dashboard/actions";
 import { requireUser } from "@/lib/auth";
 import { getFundingAccounts } from "@/lib/virtual-account";
+import { getPay2CheckoutMethods } from "@/lib/pay-client";
 
 export default async function TopupPage() {
   const user = await requireUser();
-  const accounts = await getFundingAccounts(user.sub);
+  const [accounts, checkoutMethods] = await Promise.all([
+    getFundingAccounts(user.sub),
+    getPay2CheckoutMethods().catch((error: unknown) => {
+      console.error("Could not load Wallet checkout methods.", { error });
+      return null;
+    }),
+  ]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -55,6 +62,15 @@ export default async function TopupPage() {
           Pay online
         </h2>
         <p className="mt-1 text-sm text-neutral-500">Pay securely through Spurs Pay.</p>
+        {!checkoutMethods ? (
+          <p role="status" className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+            Online checkout is temporarily unavailable. Bank transfers to the accounts above remain available.
+          </p>
+        ) : checkoutMethods.length === 0 ? (
+          <p role="status" className="mt-4 rounded-lg border border-neutral-200 p-3 text-sm text-neutral-500 dark:border-neutral-800">
+            Online card and USSD checkout are not currently enabled.
+          </p>
+        ) : (
         <form action={startTopupAction} className="mt-4 space-y-4">
           <input type="hidden" name="asset" value="NGN" />
           <div>
@@ -75,8 +91,9 @@ export default async function TopupPage() {
               name="method"
               className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm dark:border-neutral-700 dark:bg-neutral-950"
             >
-              <option value="card">Card</option>
-              <option value="ussd">USSD</option>
+              {checkoutMethods.map(({ id }) => (
+                <option key={id} value={id}>{id.toUpperCase()}</option>
+              ))}
             </select>
           </div>
           <button
@@ -86,6 +103,7 @@ export default async function TopupPage() {
             Continue to secure checkout
           </button>
         </form>
+        )}
       </section>
     </div>
   );

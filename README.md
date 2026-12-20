@@ -78,6 +78,20 @@ To copy existing Wallet activity once after deployment, run
 `npm run activity:backfill:pay2`. The backfill is idempotent, sends transaction
 history only, and does not migrate or change Wallet balances.
 
+## Pay-2 funding providers
+
+Wallet requests permanent funding accounts from Pay-2 for every enabled bank
+transfer provider. Add the Pay-2 Wallet-funding migration before enabling provider
+settings. The top-up screen displays each active account independently.
+Flutterwave card and USSD top-ups use Flutterwave-hosted checkout; PaymentPoint
+currently provides bank transfer only. Wallet never collects card details.
+
+Set `INTERNAL_API_SECRET` in Wallet and configure the same value as
+`WALLET_INTERNAL_SECRET` in Admin 2; set `WALLET_API_URL` to Wallet's server origin
+and `WALLET_APP_URL` to its public origin. Pay-2 calls Wallet's protected internal
+credit routes after provider webhook verification. These settlement calls are
+idempotent and credit the Wallet ledger; Pay-2 does not own Wallet balances.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

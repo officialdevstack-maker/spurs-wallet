@@ -26,6 +26,7 @@ export async function startTopupAction(formData: FormData) {
   const user = await requireUser();
   const assetCode = String(formData.get("asset") ?? DEFAULT_ASSET);
   const amountRaw = String(formData.get("amount") ?? "");
+  const method = String(formData.get("method") ?? "");
 
   if (!isAsset(assetCode)) redirect("/dashboard?error=Unknown+asset");
 
@@ -40,10 +41,11 @@ export async function startTopupAction(formData: FormData) {
       throw new Error(`Minimum top-up is ${formatAsset(s.minTopupMinor.toString(), "NGN")}`);
     }
     if (assetCode !== "NGN") throw new Error("Online card and USSD top-ups currently support NGN only.");
+    if (method !== "card" && method !== "ussd") throw new Error("Choose a supported online payment method.");
     ({ checkoutUrl } = await startHostedTopup(
       user,
       minor,
-      String(formData.get("method") ?? "card") === "ussd" ? "ussd" : "card",
+      method,
     ));
   } catch (e) {
     redirect(`/dashboard?error=${encodeURIComponent((e as Error).message)}`);
