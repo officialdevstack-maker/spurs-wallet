@@ -50,6 +50,34 @@ and OIDC routes. Configure these server-side environment variables:
 Register `<APP_URL>/auth/callback` as the OIDC redirect URI. Keep the session
 secret in the runtime environment; do not put it in `next.config.ts`.
 
+## Unified transaction history with Pay-2
+
+Wallet remains the source of truth for balances and crypto settlement. Pay-2
+stores the unified activity history shown in Wallet and retains Pay-2 checkout,
+transfer, and request activity in its own ledger.
+
+Configure these server-only Wallet environment variables:
+
+- `PAY2_API_URL`: Pay-2's base URL (for example, `https://pay.spurs.com.ng`)
+- `SPURS_SERVICE_CLIENT_ID` and `SPURS_SERVICE_CLIENT_SECRET`: a confidential
+  Accounts service client registered with the `pay:service` scope
+- `SPURS_ISSUER`: the same Accounts OIDC issuer used for Wallet sign-in
+
+Map that service client's exact ID to the `wallet` product in Pay-2's
+`SERVICE_CLIENTS` setting (or Admin 2's Pay runtime configuration), for example
+`<client-id>=wallet`. Do not reuse the browser OIDC client or expose the secret
+to client-side code.
+
+Create the Wallet outbox table by running `node scripts/push.mjs` against the
+Wallet database before deploying activity-sync code. New ledger entries enqueue
+history events in the same database transaction as the balance mutation; failed
+deliveries remain queued for retry and never roll back a completed Wallet
+transaction.
+
+To copy existing Wallet activity once after deployment, run
+`npm run activity:backfill:pay2`. The backfill is idempotent, sends transaction
+history only, and does not migrate or change Wallet balances.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

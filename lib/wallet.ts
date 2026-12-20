@@ -337,7 +337,7 @@ export async function transferUserToWorkspace(
   const value = assertAmount(asset, amount);
   if (!reference) throw new Error("A transfer reference is required.");
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     await lockAccount(tx, userId, asset);
     await lockWorkspaceAccount(tx, workspaceId, asset);
     const [existingPersonal] = await tx.select().from(transactions).where(eq(transactions.reference, reference)).limit(1);
@@ -371,6 +371,8 @@ export async function transferUserToWorkspace(
     });
     return { debit: debitEntry, credit: creditEntry };
   });
+  await flushActivityOutbox();
+  return result;
 }
 
 /** Refund funds from a workspace wallet to a personal Spurs wallet atomically and idempotently. */
@@ -385,7 +387,7 @@ export async function transferWorkspaceToUser(
   const value = assertAmount(asset, amount);
   if (!reference) throw new Error("A transfer reference is required.");
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     await lockAccount(tx, userId, asset);
     await lockWorkspaceAccount(tx, workspaceId, asset);
     const [existingPersonal] = await tx.select().from(transactions).where(eq(transactions.reference, reference)).limit(1);
@@ -419,6 +421,8 @@ export async function transferWorkspaceToUser(
     });
     return { debit: debitEntry, credit: creditEntry };
   });
+  await flushActivityOutbox();
+  return result;
 }
 
 /** Charge a workspace wallet for a provider purchase, with reference-based retries. */

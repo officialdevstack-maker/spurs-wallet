@@ -2,7 +2,7 @@
 // A multi-asset store of value: one account per (user, asset), plus a ledger.
 // Amounts are exact integer minor units stored as `numeric` (never floats) so
 // crypto precision (BTC 8dp, USDT 6dp) is safe alongside fiat (NGN/USD 2dp).
-import { pgSchema, text, uuid, numeric, integer, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgSchema, text, uuid, numeric, integer, jsonb, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 
 // Ref to the shared user table (owned by baas). The Wallet upserts id/name/email
 // on SSO login so its foreign keys resolve; other columns are managed elsewhere.

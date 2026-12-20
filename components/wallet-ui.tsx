@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import type { Transaction } from "@/lib/db/schema";
 import { formatAsset } from "@/lib/assets";
+import type { UnifiedActivityItem } from "@/lib/pay2-activity";
 
 export const SOURCE_LABEL: Record<string, string> = {
   top_up: "Top-up",
@@ -55,6 +56,45 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 export function TxnList({ txns, empty }: { txns: Transaction[]; empty?: string }) {
   if (txns.length === 0) {
     return <p className="px-5 py-10 text-center text-sm text-neutral-500">{empty ?? "No transactions yet."}</p>;
+  }
+
+  export function UnifiedTxnList({ items, empty }: { items: UnifiedActivityItem[]; empty?: string }) {
+    if (items.length === 0) {
+      return <p className="px-5 py-10 text-center text-sm text-neutral-500">{empty ?? "No transactions yet."}</p>;
+    }
+    return (
+      <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+        {items.map((item) => {
+          const credit = item.direction === "in";
+          const minor = BigInt(item.amountMinor);
+          const divisor = 10n ** BigInt(item.decimals);
+          const whole = (minor / divisor).toLocaleString("en-US");
+          const fraction = item.decimals
+            ? `.${(minor % divisor).toString().padStart(item.decimals, "0")}`
+            : "";
+          const amount = `${item.asset === "NGN" ? "₦" : `${item.asset} `}${whole}${fraction}`;
+          return (
+            <li key={`${item.source}:${item.reference}`} className="flex items-center gap-3 px-5 py-3.5">
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${credit ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-100 text-neutral-500 dark:bg-neutral-800"}`}>
+                {credit ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{item.description ?? item.title}</div>
+                <div className="text-xs text-neutral-500">
+                  {item.label} · {new Date(item.createdAt).toLocaleString()}
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className={`text-sm font-semibold ${credit ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-800 dark:text-neutral-200"}`}>
+                  {credit ? "+" : item.direction === "out" ? "-" : ""}{amount}
+                </div>
+                <div className="text-[11px] text-neutral-400">{item.asset}</div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
   }
   return (
     <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">

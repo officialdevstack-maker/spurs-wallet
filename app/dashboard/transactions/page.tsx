@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { listTransactions } from "@/lib/wallet";
+import { getPay2Activity } from "@/lib/pay2-activity";
 import { ASSETS } from "@/lib/assets";
-import { Card, TxnList, PageHeader } from "@/components/wallet-ui";
+import { Card, UnifiedTxnList, PageHeader } from "@/components/wallet-ui";
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
   const user = await requireUser();
   const { asset } = await searchParams;
   const active = asset && asset in ASSETS ? asset : undefined;
-  const txns = await listTransactions(user.sub, { asset: active, limit: 200 });
+  const { items, error } = await getPay2Activity(user.sub, active);
 
   const chips = [{ code: "", label: "All" }, ...Object.keys(ASSETS).map((c) => ({ code: c, label: c }))];
 
@@ -36,7 +36,13 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       </div>
 
       <Card>
-        <TxnList txns={txns} empty={active ? `No ${active} transactions yet.` : "No transactions yet."} />
+        {error ? (
+          <p role="alert" className="px-5 py-10 text-center text-sm text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        ) : (
+          <UnifiedTxnList items={items} empty={active ? `No ${active} transactions yet.` : "No transactions yet."} />
+        )}
       </Card>
     </div>
   );

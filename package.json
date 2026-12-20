@@ -8,6 +8,7 @@
     "start": "node .next/standalone/server.js",
     "lint": "eslint",
     "test": "vitest run",
+    "activity:backfill:pay2": "node scripts/backfill-pay2-activity.mjs",
     "db:migrate:workspace-wallet": "node scripts/migrate-workspace-wallet.mjs"
   },
   "dependencies": {
